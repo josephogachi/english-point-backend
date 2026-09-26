@@ -3,27 +3,88 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\SuiteResource\Pages;
-use App\Filament\Resources\SuiteResource\RelationManagers;
 use App\Models\Suite;
 use Filament\Forms;
+use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Str;
 
 class SuiteResource extends Resource
 {
     protected static ?string $model = Suite::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
+    protected static ?string $navigationIcon = 'heroicon-o-building-office-2';
 
     public static function form(Form $form): Form
     {
         return $form
             ->schema([
-                //
+                Forms\Components\Section::make('Suite Overview')
+                    ->schema([
+                        Forms\Components\TextInput::make('name')
+                            ->required()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(fn (string $operation, $state, Forms\Set $set) => 
+                                $operation === 'create' ? $set('slug', Str::slug($state)) : null
+                            ),
+                        Forms\Components\TextInput::make('slug')
+                            ->required()
+                            ->unique(Suite::class, 'slug', ignoreRecord: true),
+                        Forms\Components\Select::make('type')
+                            ->options([
+                                'hotel_room' => 'Hotel Room',
+                                'apartment' => 'Apartment',
+                                'penthouse' => 'Penthouse',
+                            ])
+                            ->required(),
+                        Forms\Components\TextInput::make('price_per_night')
+                            ->numeric()
+                            ->prefix('USD'),
+                        Forms\Components\TextInput::make('max_occupancy')
+                            ->numeric()
+                            ->required()
+                            ->default(2),
+                        Forms\Components\TextInput::make('bedrooms')
+                            ->numeric()
+                            ->required()
+                            ->default(1),
+                        Forms\Components\TextInput::make('size_sqft')
+                            ->numeric()
+                            ->suffix('sqft'),
+                        Forms\Components\Toggle::make('is_active')
+                            ->default(true)
+                            ->required(),
+                    ])->columns(2),
+
+                Forms\Components\Section::make('Details & Amenities')
+                    ->schema([
+                        Forms\Components\Textarea::make('description')
+                            ->required()
+                            ->rows(4)
+                            ->columnSpanFull(),
+                        Forms\Components\CheckboxList::make('amenities')
+                            ->relationship('amenities', 'name')
+                            ->columns(3),
+                    ]),
+
+                Forms\Components\Section::make('Media Assets')
+                    ->schema([
+                        SpatieMediaLibraryFileUpload::make('hero_image')
+                            ->collection('hero_image')
+                            ->image()
+                            ->required(),
+                        SpatieMediaLibraryFileUpload::make('gallery')
+                            ->collection('gallery')
+                            ->multiple()
+                            ->reorderable()
+                            ->image(),
+                        SpatieMediaLibraryFileUpload::make('floor_plan')
+                            ->collection('floor_plan')
+                            ->image(),
+                    ]),
             ]);
     }
 
@@ -31,26 +92,22 @@ class SuiteResource extends Resource
     {
         return $table
             ->columns([
-                //
+                Tables\Columns\TextColumn::make('name')->searchable()->sortable(),
+                Tables\Columns\TextColumn::make('type')->badge(),
+                Tables\Columns\TextColumn::make('price_per_night')->money('USD')->sortable(),
+                Tables\Columns\TextColumn::make('bedrooms')->sortable(),
+                Tables\Columns\IconColumn::make('is_active')->boolean(),
+                Tables\Columns\TextColumn::make('created_at')->dateTime()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                //
-            ])
-            ->actions([
-                Tables\Actions\EditAction::make(),
-            ])
-            ->bulkActions([
-                Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
-                ]),
+                Tables\Filters\SelectFilter::make('type')
+                    ->options([
+                        'hotel_room' => 'Hotel Room',
+                        'apartment' => 'Apartment',
+                        'penthouse' => 'Penthouse',
+                    ]),
+                Tables\Filters\TernaryFilter::make('is_active'),
             ]);
-    }
-
-    public static function getRelations(): array
-    {
-        return [
-            //
-        ];
     }
 
     public static function getPages(): array

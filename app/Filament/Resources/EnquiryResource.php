@@ -3,27 +3,40 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\EnquiryResource\Pages;
-use App\Filament\Resources\EnquiryResource\RelationManagers;
 use App\Models\Enquiry;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class EnquiryResource extends Resource
 {
     protected static ?string $model = Enquiry::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
+    protected static ?string $navigationIcon = 'heroicon-o-envelope';
 
     public static function form(Form $form): Form
     {
         return $form
             ->schema([
-                //
+                Forms\Components\TextInput::make('guest_name')->required(),
+                Forms\Components\TextInput::make('email')->email()->required(),
+                Forms\Components\Select::make('suite_id')
+                    ->relationship('suite', 'name')
+                    ->nullable(),
+                Forms\Components\DatePicker::make('arrival_date')->required(),
+                Forms\Components\TextInput::make('nights')->numeric()->required(),
+                Forms\Components\Toggle::make('dates_flexible'),
+                Forms\Components\Select::make('status')
+                    ->options([
+                        'pending' => 'Pending',
+                        'contacted' => 'Contacted',
+                        'converted' => 'Converted',
+                        'closed' => 'Closed',
+                    ])
+                    ->required(),
+                Forms\Components\Textarea::make('notes')->columnSpanFull(),
             ]);
     }
 
@@ -31,26 +44,22 @@ class EnquiryResource extends Resource
     {
         return $table
             ->columns([
-                //
+                Tables\Columns\TextColumn::make('guest_name')->searchable(),
+                Tables\Columns\TextColumn::make('email')->searchable(),
+                Tables\Columns\TextColumn::make('suite.name')->label('Requested Suite'),
+                Tables\Columns\TextColumn::make('arrival_date')->date()->sortable(),
+                Tables\Columns\TextColumn::make('nights'),
+                Tables\Columns\TextColumn::make('status')
+                    ->badge()
+                    ->color(fn (string $state): string => match ($state) {
+                        'pending' => 'danger',
+                        'contacted' => 'warning',
+                        'converted' => 'success',
+                        'closed' => 'gray',
+                    }),
+                Tables\Columns\TextColumn::make('created_at')->dateTime()->sortable(),
             ])
-            ->filters([
-                //
-            ])
-            ->actions([
-                Tables\Actions\EditAction::make(),
-            ])
-            ->bulkActions([
-                Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
-                ]),
-            ]);
-    }
-
-    public static function getRelations(): array
-    {
-        return [
-            //
-        ];
+            ->defaultSort('created_at', 'desc');
     }
 
     public static function getPages(): array
