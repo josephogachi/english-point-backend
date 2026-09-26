@@ -1,121 +1,30 @@
 <?php
 
-namespace App\Filament\Resources;
+namespace App\Http\Resources;
 
-use App\Filament\Resources\SuiteResource\Pages;
-use App\Models\Suite;
-use Filament\Forms;
-use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
-use Filament\Forms\Form;
-use Filament\Resources\Resource;
-use Filament\Tables;
-use Filament\Tables\Table;
-use Illuminate\Support\Str;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 
-class SuiteResource extends Resource
+class SuiteResource extends JsonResource
 {
-    protected static ?string $model = Suite::class;
-
-    protected static ?string $navigationIcon = 'heroicon-o-building-office-2';
-
-    public static function form(Form $form): Form
-    {
-        return $form
-            ->schema([
-                Forms\Components\Section::make('Suite Overview')
-                    ->schema([
-                        Forms\Components\TextInput::make('name')
-                            ->required()
-                            ->live(onBlur: true)
-                            ->afterStateUpdated(fn (string $operation, $state, Forms\Set $set) => 
-                                $operation === 'create' ? $set('slug', Str::slug($state)) : null
-                            ),
-                        Forms\Components\TextInput::make('slug')
-                            ->required()
-                            ->unique(Suite::class, 'slug', ignoreRecord: true),
-                        Forms\Components\Select::make('type')
-                            ->options([
-                                'hotel_room' => 'Hotel Room',
-                                'apartment' => 'Apartment',
-                                'penthouse' => 'Penthouse',
-                            ])
-                            ->required(),
-                        Forms\Components\TextInput::make('price_per_night')
-                            ->numeric()
-                            ->prefix('USD'),
-                        Forms\Components\TextInput::make('max_occupancy')
-                            ->numeric()
-                            ->required()
-                            ->default(2),
-                        Forms\Components\TextInput::make('bedrooms')
-                            ->numeric()
-                            ->required()
-                            ->default(1),
-                        Forms\Components\TextInput::make('size_sqft')
-                            ->numeric()
-                            ->suffix('sqft'),
-                        Forms\Components\Toggle::make('is_active')
-                            ->default(true)
-                            ->required(),
-                    ])->columns(2),
-
-                Forms\Components\Section::make('Details & Amenities')
-                    ->schema([
-                        Forms\Components\Textarea::make('description')
-                            ->required()
-                            ->rows(4)
-                            ->columnSpanFull(),
-                        Forms\Components\CheckboxList::make('amenities')
-                            ->relationship('amenities', 'name')
-                            ->columns(3),
-                    ]),
-
-                Forms\Components\Section::make('Media Assets')
-                    ->schema([
-                        SpatieMediaLibraryFileUpload::make('hero_image')
-                            ->collection('hero_image')
-                            ->image()
-                            ->required(),
-                        SpatieMediaLibraryFileUpload::make('gallery')
-                            ->collection('gallery')
-                            ->multiple()
-                            ->reorderable()
-                            ->image(),
-                        SpatieMediaLibraryFileUpload::make('floor_plan')
-                            ->collection('floor_plan')
-                            ->image(),
-                    ]),
-            ]);
-    }
-
-    public static function table(Table $table): Table
-    {
-        return $table
-            ->columns([
-                Tables\Columns\TextColumn::make('name')->searchable()->sortable(),
-                Tables\Columns\TextColumn::make('type')->badge(),
-                Tables\Columns\TextColumn::make('price_per_night')->money('USD')->sortable(),
-                Tables\Columns\TextColumn::make('bedrooms')->sortable(),
-                Tables\Columns\IconColumn::make('is_active')->boolean(),
-                Tables\Columns\TextColumn::make('created_at')->dateTime()->toggleable(isToggledHiddenByDefault: true),
-            ])
-            ->filters([
-                Tables\Filters\SelectFilter::make('type')
-                    ->options([
-                        'hotel_room' => 'Hotel Room',
-                        'apartment' => 'Apartment',
-                        'penthouse' => 'Penthouse',
-                    ]),
-                Tables\Filters\TernaryFilter::make('is_active'),
-            ]);
-    }
-
-    public static function getPages(): array
+    public function toArray(Request $request): array
     {
         return [
-            'index' => Pages\ListSuites::route('/'),
-            'create' => Pages\CreateSuite::route('/create'),
-            'edit' => Pages\EditSuite::route('/{record}/edit'),
+            'id' => $this->id,
+            'name' => $this->name,
+            'slug' => $this->slug,
+            'type' => $this->type,
+            'max_occupancy' => $this->max_occupancy,
+            'bedrooms' => $this->bedrooms,
+            'price_per_night' => (float) $this->price_per_night,
+            'size_sqft' => $this->size_sqft,
+            'description' => $this->description,
+            'amenities' => $this->amenities->pluck('name'),
+            'images' => [
+                'hero' => $this->getFirstMediaUrl('hero_image'),
+                'gallery' => $this->getMedia('gallery')->map(fn($media) => $media->getUrl()),
+                'floor_plan' => $this->getFirstMediaUrl('floor_plan'),
+            ],
         ];
     }
 }
