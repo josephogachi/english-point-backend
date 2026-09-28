@@ -2,81 +2,55 @@
 
 namespace App\Filament\Resources;
 
-use App\Filament\Resources\PageResource\Pages;
 use App\Models\Page;
 use Filament\Forms;
-use Filament\Forms\Components\Builder;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Support\Str;
 
 class PageResource extends Resource
 {
     protected static ?string $model = Page::class;
-    protected static ?string $navigationIcon = 'heroicon-o-document-duplicate';
+    protected static ?string $navigationIcon = 'heroicon-o-document-text';
     protected static ?string $navigationGroup = 'Website CMS';
+
+    // 1. DISABLE CREATION
+    public static function canCreate(): bool
+    {
+        return false; 
+    }
 
     public static function form(Form $form): Form
     {
         return $form
             ->schema([
-                Forms\Components\Section::make('Page Settings')->schema([
-                    Forms\Components\TextInput::make('title')
-                        ->required()
-                        ->live(onBlur: true)
-                        ->afterStateUpdated(fn (string $operation, $state, Forms\Set $set) => 
-                            $operation === 'create' ? $set('slug', Str::slug($state)) : null
-                        ),
-                    Forms\Components\TextInput::make('slug')->required()->unique(ignoreRecord: true),
-                    Forms\Components\Toggle::make('is_published')->default(true),
-                ])->columns(2),
+                Forms\Components\Group::make()
+                    ->schema(function (?Page $record) {
+                        if (!$record) return [];
 
-                Forms\Components\Section::make('Page Content')->schema([
-                    Builder::make('content')
-                        ->blocks([
-                            // Block 1: Cinematic 4K Hero Video
-                            Builder\Block::make('hero_video')
-                                ->schema([
-                                    Forms\Components\TextInput::make('heading')->required(),
-                                    Forms\Components\TextInput::make('subheading'),
-                                    SpatieMediaLibraryFileUpload::make('video')
-                                        ->collection('page_videos')
-                                        ->acceptedFileTypes(['video/mp4', 'video/webm'])
-                                        ->maxSize(2097152) // 2GB limit enforces professional error messages in UI
-                                        ->required()
-                                        ->helperText('Upload a 4K MP4 or WebM video. Max size: 2GB.'),
-                                ]),
-
-                            // Block 2: Text and Image Showcase
-                            Builder\Block::make('text_and_image')
-                                ->schema([
-                                    Forms\Components\TextInput::make('section_title'),
-                                    Forms\Components\RichEditor::make('body_text')->required(),
-                                    SpatieMediaLibraryFileUpload::make('image')
-                                        ->collection('page_images')
-                                        ->image()
-                                        ->maxSize(25000), // 25MB
-                                    Forms\Components\Select::make('image_alignment')
-                                        ->options([
-                                            'left' => 'Image on Left',
-                                            'right' => 'Image on Right',
-                                        ])->default('right'),
-                                ]),
-                                
-                            // Block 3: Call to Action
-                            Builder\Block::make('call_to_action')
-                                ->schema([
-                                    Forms\Components\TextInput::make('headline')->required(),
-                                    Forms\Components\TextInput::make('button_text')->required(),
-                                    Forms\Components\TextInput::make('button_link')->required(),
-                                ]),
-                        ])
-                        ->collapsible()
-                        ->cloneable()
-                ])->columnSpanFull(),
+                        // Dynamically render fields based on the fixed Next.js page structure
+                        return match ($record->slug) {
+                            'home' => [
+                                Forms\Components\TextInput::make('content.hero_title')->label('Hero Headline'),
+                                SpatieMediaLibraryFileUpload::make('hero_video')
+                                    ->collection('hero_video')
+                                    ->acceptedFileTypes(['video/mp4'])
+                                    ->maxSize(2097152) // 2GB limit for 4K uploads
+                                    ->helperText('Upload the 4K MP4 background video.'),
+                            ],
+                            'our-villas' => [
+                                Forms\Components\TextInput::make('content.intro_text')->label('Villas Intro Text'),
+                            ],
+                            'rates-packages' => [
+                                Forms\Components\TextInput::make('content.pdf_link')->label('External Brochure Link'),
+                            ],
+                            default => [
+                                Forms\Components\RichEditor::make('content.body')->label('Page Content'),
+                            ],
+                        };
+                    })->columnSpanFull(),
             ]);
     }
 
@@ -84,19 +58,22 @@ class PageResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('title')->searchable(),
-                Tables\Columns\TextColumn::make('slug'),
-                Tables\Columns\IconColumn::make('is_published')->boolean(),
+                Tables\Columns\TextColumn::make('name')->searchable(),
                 Tables\Columns\TextColumn::make('updated_at')->dateTime(),
-            ]);
+            ])
+            ->actions([
+                Tables\Actions\EditAction::make(),
+            ])
+            // 2. DISABLE BULK DELETION
+            ->bulkActions([]);
     }
 
+    // 3. DEFINE THE RESOURCE ROUTES
     public static function getPages(): array
     {
         return [
-            'index' => Pages\ListPages::route('/'),
-            'create' => Pages\CreatePage::route('/create'),
-            'edit' => Pages\EditPage::route('/{record}/edit'),
+            'index' => PageResource\Pages\ListPages::route('/'),
+            'edit' => PageResource\Pages\EditPage::route('/{record}/edit'),
         ];
     }
 }
