@@ -4,14 +4,19 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Page;
+use App\Models\GlobalSetting;
 use Illuminate\Http\JsonResponse;
 
 class PageController extends Controller
 {
     public function show(string $slug): JsonResponse
     {
-        // Fetch the page by slug or throw a 404
         $page = Page::where('slug', $slug)->firstOrFail();
+        $globalSetting = GlobalSetting::first();
+
+        // Extract the logo path from the payload JSON array
+        $logoPath = $globalSetting?->payload['logo'] ?? null;
+        $siteLogoUrl = $logoPath ? asset('storage/' . $logoPath) : null;
 
         return response()->json([
             'success' => true,
@@ -20,11 +25,11 @@ class PageController extends Controller
                 'slug' => $page->slug,
                 'content' => $page->content ?? [],
                 'media' => [
-                    // This pulls the public URL for the 4K video you just uploaded
                     'hero_video_url' => $page->getFirstMediaUrl('hero_video') ?: null,
-                    
-                    // You can add more media collections here later (e.g., gallery images)
                 ],
+                'global' => [
+                    'site_logo' => $siteLogoUrl,
+                ]
             ]
         ]);
     }
