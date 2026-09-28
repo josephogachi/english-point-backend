@@ -27,9 +27,10 @@ class SiteSettings extends Page implements \Filament\Forms\Contracts\HasForms
             ['key' => 'general', 'payload' => []]
         );
 
-        // Load the logo path from the JSON payload into the form
+        // Load both the logo and the booking certificate into the form
         $this->form->fill([
             'logo' => $record->payload['logo'] ?? null,
+            'booking_cert' => $record->payload['booking_cert'] ?? null,
         ]);
     }
 
@@ -48,6 +49,18 @@ class SiteSettings extends Page implements \Filament\Forms\Contracts\HasForms
                             ->required()
                             ->helperText('Upload your primary brand logo (SVG, PNG, or high-res JPG).'),
                     ]),
+                
+                // New Section for Booking.com Certificate
+                Section::make('Awards & Ratings')
+                    ->description('Manage your Booking.com certificate and rating displays.')
+                    ->schema([
+                        FileUpload::make('booking_cert')
+                            ->disk('public')
+                            ->directory('booking')
+                            ->image()
+                            ->imageEditor()
+                            ->helperText('Upload your 9.6 Booking.com certificate.'),
+                    ]),
             ])
             ->statePath('data');
     }
@@ -61,9 +74,10 @@ class SiteSettings extends Page implements \Filament\Forms\Contracts\HasForms
             ['key' => 'general', 'payload' => []]
         );
 
-        // Save the uploaded file path into the payload JSON array
+        // Save both file paths into the payload JSON array
         $payload = $record->payload ?? [];
         $payload['logo'] = $formData['logo'] ?? null;
+        $payload['booking_cert'] = $formData['booking_cert'] ?? null;
 
         $record->update([
             'payload' => $payload,

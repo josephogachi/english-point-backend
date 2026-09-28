@@ -14,9 +14,12 @@ class PageController extends Controller
         $page = Page::where('slug', $slug)->firstOrFail();
         $globalSetting = GlobalSetting::first();
 
-        // Extract the logo path from the payload JSON array
+        // Extract assets from the payload JSON array
         $logoPath = $globalSetting?->payload['logo'] ?? null;
         $siteLogoUrl = $logoPath ? asset('storage/' . $logoPath) : null;
+
+        $bookingCertPath = $globalSetting?->payload['booking_cert'] ?? null;
+        $bookingCertUrl = $bookingCertPath ? asset('storage/' . $bookingCertPath) : null;
 
         return response()->json([
             'success' => true,
@@ -29,6 +32,7 @@ class PageController extends Controller
                 ],
                 'global' => [
                     'site_logo' => $siteLogoUrl,
+                    'booking_cert_url' => $bookingCertUrl, // <-- Added mapping here
                 ]
             ]
         ]);
