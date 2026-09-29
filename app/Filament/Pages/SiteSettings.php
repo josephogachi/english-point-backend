@@ -6,6 +6,9 @@ use App\Models\GlobalSetting;
 use Filament\Forms\Form;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Textarea;
 use Filament\Pages\Page;
 use Filament\Notifications\Notification;
 
@@ -27,39 +30,67 @@ class SiteSettings extends Page implements \Filament\Forms\Contracts\HasForms
             ['key' => 'general', 'payload' => []]
         );
 
-        // Load both the logo and the booking certificate into the form
-        $this->form->fill([
-            'logo' => $record->payload['logo'] ?? null,
-            'booking_cert' => $record->payload['booking_cert'] ?? null,
-        ]);
+        // Automatically fills all fields using the JSON payload keys
+        $this->form->fill($record->payload ?? []);
     }
 
     public function form(Form $form): Form
     {
         return $form
             ->schema([
-                Section::make('Brand Identity')
-                    ->description('Manage global assets like your website navigation logo.')
+                Section::make('Brand & Awards')
                     ->schema([
                         FileUpload::make('logo')
-                            ->disk('public')
-                            ->directory('logos')
-                            ->image()
-                            ->imageEditor()
-                            ->required()
-                            ->helperText('Upload your primary brand logo (SVG, PNG, or high-res JPG).'),
-                    ]),
-                
-                // New Section for Booking.com Certificate
-                Section::make('Awards & Ratings')
-                    ->description('Manage your Booking.com certificate and rating displays.')
-                    ->schema([
+                            ->disk('public')->directory('logos')->image(),
                         FileUpload::make('booking_cert')
+                            ->label('Booking.com Certificate')
+                            ->disk('public')->directory('booking')->image(),
+                    ])->columns(2),
+
+                // NEW: Homepage Layout Media
+                Section::make('Homepage Layout Media')
+                    ->description('Upload the backgrounds and images for your homepage sections.')
+                    ->schema([
+                        FileUpload::make('villas_bg')
+                            ->label('Our Villas - Background (Image or Video)')
                             ->disk('public')
-                            ->directory('booking')
-                            ->image()
-                            ->imageEditor()
-                            ->helperText('Upload your 9.6 Booking.com certificate.'),
+                            ->directory('sections')
+                            ->acceptedFileTypes(['image/*', 'video/mp4']),
+                            
+                        FileUpload::make('about_image')
+                            ->label('About Us - Side Image')
+                            ->disk('public')
+                            ->directory('sections')
+                            ->image(),
+                    ])->columns(2),
+
+                // NEW: Attractions Section
+                Section::make('Attractions Section')
+                    ->description('Manage the background video and sliding attraction cards.')
+                    ->schema([
+                        FileUpload::make('attractions_bg')
+                            ->label('Background (Image or Video)')
+                            ->disk('public')
+                            ->directory('sections')
+                            ->acceptedFileTypes(['image/*', 'video/mp4']),
+
+                        // The Repeater allows you to add infinite attraction cards dynamically
+                        Repeater::make('attractions_list')
+                            ->label('Attraction Cards')
+                            ->schema([
+                                TextInput::make('name')->required(),
+                                TextInput::make('distance')->placeholder('e.g., 15 mins by boat')->required(),
+                                Textarea::make('description')->rows(3)->required(),
+                                FileUpload::make('image_url')
+                                    ->label('Cover Image')
+                                    ->disk('public')
+                                    ->directory('attractions')
+                                    ->image()
+                                    ->required(),
+                            ])
+                            ->columns(2)
+                            ->collapsible()
+                            ->itemLabel(fn (array $state): ?string => $state['name'] ?? null),
                     ]),
             ])
             ->statePath('data');
@@ -74,10 +105,8 @@ class SiteSettings extends Page implements \Filament\Forms\Contracts\HasForms
             ['key' => 'general', 'payload' => []]
         );
 
-        // Save both file paths into the payload JSON array
-        $payload = $record->payload ?? [];
-        $payload['logo'] = $formData['logo'] ?? null;
-        $payload['booking_cert'] = $formData['booking_cert'] ?? null;
+        // Merge existing payload with new form data to save everything safely
+        $payload = array_merge($record->payload ?? [], $formData);
 
         $record->update([
             'payload' => $payload,
