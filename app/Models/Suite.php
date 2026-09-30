@@ -13,6 +13,7 @@ class Suite extends Model implements HasMedia
 {
     use HasFactory, InteractsWithMedia;
 
+    // Guarded empty means all fields are fillable (no need to list them manually!)
     protected $guarded = [];
 
     protected $casts = [

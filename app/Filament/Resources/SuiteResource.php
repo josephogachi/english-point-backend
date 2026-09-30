@@ -65,6 +65,14 @@ class SuiteResource extends Resource
                             ->required()
                             ->rows(4)
                             ->columnSpanFull(),
+                            
+                        // NEW: Dynamic Amenities Checkbox Grid linked to your database!
+                        Forms\Components\CheckboxList::make('amenities')
+                            ->label('Included Amenities')
+                            ->relationship(name: 'amenities', titleAttribute: 'name') // Pulls directly from the Amenity model
+                            ->columns(3) // Displays them in a neat 3-column grid
+                            ->gridDirection('row')
+                            ->columnSpanFull(),
                     ]),
 
                 Forms\Components\Section::make('Media Assets')

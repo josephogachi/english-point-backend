@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Page;
 use App\Models\GlobalSetting;
+use App\Models\Suite; // <-- Make sure this is imported!
 use Illuminate\Http\JsonResponse;
 
 class PageController extends Controller
@@ -49,6 +50,21 @@ class PageController extends Controller
             }
         }
 
+        // NEW: Fetch active suites and their amenities directly from the database
+        $suitesList = Suite::where('is_active', true)
+            ->with('amenities') 
+            ->get()
+            ->map(function($suite) {
+                return [
+                    'id' => $suite->id,
+                    'name' => $suite->name,
+                    'description' => $suite->description,
+                    // Pluck just the names from the related Amenity models (e.g., ['wifi', 'balcony'])
+                    'amenities' => $suite->amenities->pluck('name')->toArray(), 
+                    'image_url' => $suite->getFirstMediaUrl('hero_image') ?: null,
+                ];
+            });
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -66,6 +82,7 @@ class PageController extends Controller
                     'attractions_bg_url' => $attrBg ? asset('storage/' . $attrBg) : null,
                 ],
                 'attractions' => $attractionsList,
+                'suites' => $suitesList, // <-- Passing the suites to Next.js!
             ]
         ]);
     }
